@@ -30,6 +30,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+from extension import ExtensionError, ExtensionHost, generate as generate_response
+
 REPO_ROOT_DEFAULT = Path(__file__).resolve().parents[1]
 
 # 手机 Web 客户端（零构建单页）的静态挂载点：/app → clients/web/。
@@ -229,11 +231,20 @@ def _satisfies(server_caps: list[str], requirement: str) -> list[str]:
     return hits
 
 
-def negotiate(host: PackHost, museum_id: str, body: dict) -> dict:
+def negotiate(host: PackHost, museum_id: str, body: dict,
+              extension: "ExtensionHost | None" = None) -> dict:
     manifest = host.manifest(museum_id)
     caps = manifest.get("capabilities", {})
     server_caps = list(caps.get("serves", [])) + list(caps.get("serves_ext", []))
     hosting = caps.get("hosting")  # null on shared/baseline-only packs
+
+    if extension is not None:
+        # 扩展口：能力注册适配（narrative-stack 注册表 → serve 端能力面）。
+        # 只增不改：注册能力并入能力面（已声明的不重复），响应形状不变、
+        # 只多一个 extension 块——客户端零改动（INV-1 守门）。
+        for cap in extension.registered(museum_id):
+            if cap not in server_caps:
+                server_caps.append(cap)
 
     client_caps = body.get("capabilities")
     if not isinstance(client_caps, list) or not all(isinstance(c, str) for c in client_caps):
@@ -275,7 +286,7 @@ def negotiate(host: PackHost, museum_id: str, body: dict) -> dict:
                 negotiated[cap] = {"status": "missing", "requires": [cap], "served_by": []}
                 missing.append(cap)
 
-    return {
+    result = {
         "museum_id": museum_id,
         "pack_id": manifest.get("pack_id"),
         "mdp": manifest.get("mdp"),
@@ -290,6 +301,15 @@ def negotiate(host: PackHost, museum_id: str, body: dict) -> dict:
                      "extended mounts generation on top, pack content unchanged"),
         },
     }
+    if extension is not None:
+        result["extension"] = {
+            "mounted": True,
+            "topology": extension.topology(museum_id),
+            "provider": extension.provider_name,
+            "registered": extension.registered(museum_id),
+            "generation": f"POST /museums/{museum_id}/generate",
+        }
+    return result
 
 
 # -- position lookup (minimal; S3 keeps the location infrastructure) ----------
@@ -407,6 +427,7 @@ def _send_error(handler: "Handler", err: ApiError) -> None:
 class Handler(BaseHTTPRequestHandler):
     host: PackHost  # injected by make_handler
     web_root: Path  # injected by make_handler (None disables /app)
+    extension: "ExtensionHost | None"  # injected by make_handler (None = 基线档)
 
     server_version = "openmuseum-reference-serve/0.1"
     protocol_version = "HTTP/1.1"
@@ -420,7 +441,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
         try:
             self._route("GET")
-        except ApiError as e:
+        except (ApiError, ExtensionError) as e:
             _send_error(self, e)
         except (BrokenPipeError, ConnectionResetError):
             pass
@@ -428,10 +449,21 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):  # noqa: N802
         try:
             self._route("POST")
-        except ApiError as e:
+        except (ApiError, ExtensionError) as e:
             _send_error(self, e)
         except (BrokenPipeError, ConnectionResetError):
             pass
+
+    def _read_json_body(self) -> dict:
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length else b"{}"
+        try:
+            body = json.loads(raw or b"{}")
+            if not isinstance(body, dict):
+                raise ValueError
+        except ValueError:
+            raise ApiError(400, "bad_json", "request body must be a JSON object")
+        return body
 
     def _route(self, method: str) -> None:
         parsed = urlparse(self.path)
@@ -440,7 +472,7 @@ class Handler(BaseHTTPRequestHandler):
         host = self.host
 
         if not parts:
-            _send_json(self, 200, {
+            doc = {
                 "service": "openmuseum-reference-serve",
                 "tier": "baseline",
                 "inv4": "all bytes served from local packs/; no runtime upstream proxy",
@@ -458,7 +490,20 @@ class Handler(BaseHTTPRequestHandler):
                     "web_client": "GET /app (zero-build SPA mount of clients/web/)",
                     "glasses_client": "GET /glasses (zero-build SPA mount of clients/glasses/)",
                 },
-            })
+            }
+            if self.extension is not None:
+                # 扩展档自述：端点面 additive（基线条目原样保留，INV-1）。
+                doc["tier"] = "baseline+extension"
+                doc["extension"] = {"mounted": True,
+                                      "provider": self.extension.provider_name}
+                doc["endpoints"].update({
+                    "extension_self": "GET /museums/<museum_id>/extension",
+                    "generate": "POST /museums/<museum_id>/generate",
+                    "generated": "GET /museums/<museum_id>/generated?state=",
+                    "review": "POST /museums/<museum_id>/review",
+                    "ingest": "POST /museums/<museum_id>/ingest",
+                })
+            _send_json(self, 200, doc)
             return
 
         # GET /registry and GET /registry/<id> — museum discovery
@@ -540,16 +585,76 @@ class Handler(BaseHTTPRequestHandler):
             if method != "POST":
                 raise ApiError(405, "method_not_allowed", "negotiate is a POST")
             host.registry_entry(museum_id)
-            length = int(self.headers.get("Content-Length") or 0)
-            raw = self.rfile.read(length) if length else b"{}"
-            try:
-                body = json.loads(raw or b"{}")
-                if not isinstance(body, dict):
-                    raise ValueError
-            except ValueError:
-                raise ApiError(400, "bad_json", "request body must be a JSON object")
-            _send_json(self, 200, negotiate(host, museum_id, body))
+            body = self._read_json_body()
+            _send_json(self, 200, negotiate(host, museum_id, body, self.extension))
             return
+
+        # -- 扩展档路由（仅挂载时存在；关掉即基线档，S2 行为逐字节一致）----
+        if self.extension is not None:
+            ext = self.extension
+            if rest == ["extension"]:
+                if method != "GET":
+                    raise ApiError(405, "method_not_allowed",
+                                     "/extension is a GET")
+                _send_json(self, 200, ext.self_description(museum_id))
+                return
+            if rest == ["generate"]:
+                if method != "POST":
+                    raise ApiError(405, "method_not_allowed",
+                                     "generate is a POST")
+                host.registry_entry(museum_id)
+                _send_json(self, 200,
+                             generate_response(host, ext, museum_id,
+                                                  self._read_json_body()))
+                return
+            if rest == ["generated"]:
+                if method != "GET":
+                    raise ApiError(405, "method_not_allowed",
+                                     "/generated is a GET")
+                host.registry_entry(museum_id)
+                state_q = (query.get("state") or [None])[0]
+                if state_q is not None and state_q not in (
+                        "pending", "approved", "rejected"):
+                    raise ExtensionError(400, "bad_state",
+                                           f"state must be one of "
+                                           "pending|approved|rejected",
+                                           supported=["pending", "approved",
+                                                        "rejected"])
+                entries = ext.gate.list(museum_id, state_q)
+                _send_json(self, 200, {
+                    "museum_id": museum_id,
+                    "state": state_q,
+                    "count": len(entries),
+                    "entries": entries,
+                })
+                return
+            if rest == ["review"]:
+                if method != "POST":
+                    raise ApiError(405, "method_not_allowed",
+                                     "review is a POST")
+                host.registry_entry(museum_id)
+                body = self._read_json_body()
+                review_id = body.get("review_id")
+                if not review_id or not isinstance(review_id, str):
+                    raise ExtensionError(422, "no_review_id",
+                                           "supply \"review_id\": \"<id>\" "
+                                           "in the body")
+                reviewer = body.get("reviewer")
+                if not reviewer or not isinstance(reviewer, str):
+                    raise ExtensionError(422, "no_reviewer",
+                                           "supply \"reviewer\": \"<name>\" "
+                                           "in the body (curator identity)")
+                _send_json(self, 200,
+                             ext.gate.decide(review_id,
+                                                body.get("decision"), reviewer))
+                return
+            if rest == ["ingest"]:
+                if method != "POST":
+                    raise ApiError(405, "method_not_allowed",
+                                     "ingest is a POST")
+                host.registry_entry(museum_id)  # 404 museum_unknown
+                _send_json(self, 200, ext.hub(museum_id, refresh=True))
+                return
         if rest[0] == "artworks" and len(rest) == 2:
             host.registry_entry(museum_id)
             art = host.artwork_by_accession(museum_id, rest[1])
@@ -681,9 +786,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def make_handler(host: PackHost, web_root: Path | None = None,
-                 glasses_root: Path | None = None) -> type[Handler]:
+                 glasses_root: Path | None = None,
+                 extension: "ExtensionHost | None" = None) -> type[Handler]:
     return type("BoundHandler", (Handler,),
-                {"host": host, "web_root": web_root, "glasses_root": glasses_root})
+                {"host": host, "web_root": web_root,
+                 "glasses_root": glasses_root, "extension": extension})
 
 
 # -- entrypoints -------------------------------------------------------------
@@ -691,11 +798,17 @@ def make_handler(host: PackHost, web_root: Path | None = None,
 
 def create_server(repo_root: Path | str, host: str = "127.0.0.1", port: int = 0,
                   verbose: bool = False, web_root: Path | str | None = None,
-                  glasses_root: Path | str | None = None) -> ThreadingHTTPServer:
+                  glasses_root: Path | str | None = None,
+                  extension: bool = False,
+                  gateway_endpoint: str | None = None) -> ThreadingHTTPServer:
     """Build the server (does not serve yet). port=0 picks a free port —
     tests use this to run in-process. web_root/glasses_root default to
     <repo>/clients/web and <repo>/clients/glasses when present (zero-build SPA
-    mounts at /app and /glasses)."""
+    mounts at /app and /glasses). extension=True mounts the extended tier
+    (S4): narrative-stack capability registration + hub ingest + curator
+    gate + generation; gateway_endpoint points the generation layer at a
+    narrative-stack gateway (OpenAI-compatible) instead of the zero-GPU
+    stub provider."""
     root = Path(repo_root)
     if web_root is None:
         default = root / "clients" / "web"
@@ -703,10 +816,13 @@ def create_server(repo_root: Path | str, host: str = "127.0.0.1", port: int = 0,
     if glasses_root is None:
         gdefault = root / "clients" / "glasses"
         glasses_root = gdefault if gdefault.is_dir() else None
+    pack_host = PackHost(root)
+    ext = ExtensionHost(pack_host, gateway_endpoint) if extension else None
     httpd = ThreadingHTTPServer((host, port), make_handler(
-        PackHost(root),
+        pack_host,
         Path(web_root) if web_root else None,
         Path(glasses_root) if glasses_root else None,
+        ext,
     ))
     httpd.daemon_threads = True
     httpd.verbose = verbose
@@ -715,8 +831,11 @@ def create_server(repo_root: Path | str, host: str = "127.0.0.1", port: int = 0,
 
 def serve_in_background(repo_root: Path | str, host: str = "127.0.0.1", port: int = 0,
                         verbose: bool = False, web_root: Path | str | None = None,
-                        glasses_root: Path | str | None = None) -> tuple[ThreadingHTTPServer, str]:
-    httpd = create_server(repo_root, host, port, verbose, web_root, glasses_root)
+                        glasses_root: Path | str | None = None,
+                        extension: bool = False,
+                        gateway_endpoint: str | None = None) -> tuple[ThreadingHTTPServer, str]:
+    httpd = create_server(repo_root, host, port, verbose, web_root, glasses_root,
+                          extension, gateway_endpoint)
     t = threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.1},
                          daemon=True)
     t.start()
@@ -734,14 +853,26 @@ def main(argv: list[str] | None = None) -> int:
                     help="zero-build SPA mount for /app (default: <root>/clients/web if present)")
     ap.add_argument("--glasses-root", default=None,
                     help="zero-build SPA mount for /glasses (default: <root>/clients/glasses if present)")
+    ap.add_argument("--extension", action="store_true",
+                    help="mount the extended tier (S4): capability registration "
+                           "+ hub ingest + curator gate + generation (stub, zero GPU)")
+    ap.add_argument("--gateway-endpoint", default=None,
+                    help="narrative-stack gateway OpenAI-compatible endpoint "
+                           "(real-GPU path; default: zero-GPU stub provider)")
     ap.add_argument("--verbose", action="store_true", help="log each request")
     args = ap.parse_args(argv)
-    httpd = create_server(args.root, args.host, args.port, args.verbose, args.web_root, args.glasses_root)
+    httpd = create_server(args.root, args.host, args.port, args.verbose,
+                          args.web_root, args.glasses_root,
+                          args.extension, args.gateway_endpoint)
     addr, port = httpd.server_address[0], httpd.server_address[1]
     mounted = Path(args.web_root) if args.web_root else Path(args.root) / "clients" / "web"
     gmounted = Path(args.glasses_root) if args.glasses_root else Path(args.root) / "clients" / "glasses"
-    print(f"openmuseum reference serve (baseline tier) on http://{addr}:{port}")
+    tier = "baseline + extended" if args.extension else "baseline"
+    print(f"openmuseum reference serve ({tier} tiers) on http://{addr}:{port}")
     print(f"  repo root: {args.root}")
+    if args.extension:
+        print(f"  extension: mounted (provider: "
+              f"{args.gateway_endpoint or 'stub, zero GPU'})")
     print(f"  web client: {'/app -> ' + str(mounted) if mounted.is_dir() else '/app not mounted (no clients/web/ found)'}")
     print(f"  glasses client: {'/glasses -> ' + str(gmounted) if gmounted.is_dir() else '/glasses not mounted (no clients/glasses/ found)'}")
     try:

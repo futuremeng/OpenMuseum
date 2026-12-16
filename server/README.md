@@ -1,7 +1,9 @@
-# 参考 serve 端（基线档）
+# 参考 serve 端（基线档 + 扩展档）
 
 MDP v0 数据包的基线档宿主：零 GPU、Python 3.10+ 标准库、零重依赖，单机可跑。
-设计依据：`docs/design-2026-12-16-v0.md` §1 架构与不变量、§3 协商协议、§5 仓布局。
+S4 起同一进程可挂**扩展档**（`--extension`）：narrative-stack 能力注册 +
+自建最小件（入库 / 溯源署名 / 策展人门）+ 生成层（stub 档零 GPU 判绿）。
+设计依据：`docs/design-2026-12-16-v0.md` §1 架构与不变量、§3 协商协议、§4B 自建最小件、§5 仓布局。
 **本文件是 API 契约**——S3 手机 Web 客户端（及眼镜端 WebXR 兜底）的消费面以本文为准。
 
 ## 起服务
@@ -19,6 +21,17 @@ import threading
 from server.serve import create_server, serve_in_background
 httpd, base_url = serve_in_background(".")   # port=0 自动选空闲端口
 ```
+
+扩展档（S4，`--extension` 挂载）：
+
+```sh
+python3 server/serve.py --extension                        # stub 供给方，零 GPU
+python3 server/serve.py --extension \
+    --gateway-endpoint http://127.0.0.1:8100/v1            # 真 GPU：narrative-stack gateway
+```
+
+两档关开对**同一份包**：关掉即基线档（S2 行为逐字节一致）；打开只增
+端点与协商响应字段，包字节与既有端点响应一字不改（INV-2 / INV-1）。
 
 ## 不变量在 serve 端的体现
 
@@ -200,6 +213,21 @@ body 非 JSON 对象 → 400 `bad_json`。
 | 422 | `license_missing` | 取到的媒体缺 license 条目（INV-3） |
 | 501 | `position_not_implemented` | `position` 参数位（S3 兑现） |
 
+### 扩展档错误码（仅 `--extension` 挂载时存在）
+
+| HTTP | `error` | 触发 |
+|---|---|---|
+| 400 | `bad_question` | generate 的 `question` 非字符串 |
+| 400 | `bad_decision` | review 决策不在 `approved|rejected` |
+| 400 | `bad_state` | generated 的 `state` 参数非法 |
+| 404 | `review_unknown` | 门内无此审核件（带 `known`） |
+| 409 | `already_decided` | 审核件已是终态 |
+| 422 | `no_artwork` | generate body 缺 `artwork` |
+| 422 | `no_review_id` / `no_reviewer` | review body 缺件 |
+| 422 | `self_approval` | 策展人门：审核者=提交者（不自批） |
+| 422 | `ingest_license_missing` | 入库反例：触达叶子无 license 条目（带 `missing_paths`） |
+| 422 | `ingest_gate_failed` | 入库反例：MDP 五门校验未全绿（带 `gates`） |
+
 ## 端到端示例（Cleveland 首件）
 
 ```sh
@@ -225,3 +253,84 @@ python3 -m unittest discover -s clients/web/tests -v   # S3 手机 Web 客户端
 进程内起真服务（port 0 + 真 socket）跑全链：两包 发现→协商→讲解→媒体 全绿；
 反例：未知馆 id、不支持语言、协商能力不命中（显式 downgraded/missing/unknown）、
 license 缺条目（合成包 422）、媒体 404 与路径逃逸守卫、无选择器 422、保留参数位 501。
+
+## 扩展档（S4）：narrative-stack 挂载 + 自建最小件
+
+4B 收口（**不采用 one-api-plus、自建最小件**，评估报告在本地知识库
+`jiulu-knowledge/Research/research-openmuseum-4b-serve-layer.md`）后的扩展档。
+`--extension` 挂载 `server/extension/` 层；关掉即回到基线档，**既有端点响应
+逐字节不变**（两档对照测试守着这条）。
+
+### 目录结构与 4B 三件落位
+
+```
+server/extension/
+  capabilities.py   扩展口：narrative-stack 能力注册适配器 → serve 端能力面
+  ingest.py         4B① 入库适配器：MDP 包 → 中枢（无 license 条目拒收）
+  provenance.py     4B② 溯源署名：x_references 式出处 + 逐条目 license join
+  approval.py       4B③ 策展人门：生成内容过审才进包（pending→approved|rejected）
+  generation.py     生成层：stub 档（零 GPU 判绿）+ gateway 档（真 GPU 接入位）
+  errors.py         ExtensionError（与 ApiError 同形，跨模块不循环依赖）
+```
+
+- **能力注册（INV-1 守门）**：`register_museum()` 把包的 `serves_ext` 与
+  persona 槽派生能力（`persona.<馆>`、`voice.tts.<变体>@<馆>`）注册进能力面；
+  协商响应只 additive——`server_capabilities` 只增不改、形状不变、只多一个
+  `extension` 块，客户端零改动。两种拓扑（shared 按 `@<馆>` 打标 / dedicated
+  私有命名空间）在注册口收敛为同一清单，拓扑差异不外泄（demo-museum 是
+  dedicated 活例）。
+- **入库适配（4B①）**：`POST /museums/<id>/ingest` 走两道门——触达叶子的
+  license 覆盖（S4 反例：合成包删一条目 → 422 `ingest_license_missing` 带
+  `missing_paths`）+ MDP 五门（spec 校验器复用）。入库产物 = 内存中枢索引；
+  包仍一字不改（INV-2），入库拒 ≠ 包坏了（基线档照常只读服务）。
+- **溯源署名（4B②）**：生成内容的每条 `x_references` 带
+  `source_type/source_id/pack_path/deep_link/license`——出口按此反查包
+  `licenses/index.json` 合流（4B 报告 §3 路径②，包一字不改）。任一条引用
+  查无 license → 422 `license_missing`（INV-3 硬门延伸到生成面）。
+- **策展人门（4B③）**：生成件以 `pending` 进门，`approved` 才算进包；
+  审核者不得等于提交者（one-api-plus `SYSTEM_COLUMNS` 语义读抄）；终态不可翻案。
+
+### 扩展档端点契约（仅 `--extension` 时存在）
+
+| 端点 | 说明 |
+|---|---|
+| `GET /museums/<id>/extension` | 扩展自述：挂载态、拓扑、供给方、注册能力清单、门内 pending 数 |
+| `POST /museums/<id>/generate` | body `{"artwork": "<acc>", "lang"?: str, "question"?: str}` → 生成文 + `x_references` + 挂起审核件（`review.state: pending`）。语言三规则与 position 同款；确定性（同请求同字节，`fingerprint` 可对照） |
+| `GET /museums/<id>/generated?state=` | 门内语料清单（`pending|approved|rejected`，缺省全量）；`approved` 即「已进包」的生成语料 |
+| `POST /museums/<id>/review` | body `{"review_id", "decision": "approved|rejected", "reviewer"}` → 审核件终态 |
+| `POST /museums/<id>/ingest` | 强制入库（幂等），返回中枢索引摘要或 422 反例 |
+
+协商响应扩展块（挂载时）：`extension: {mounted, topology, provider,
+registered, generation}`——基线字段原样保留。
+
+### 零 GPU 判绿与真 GPU 接入位
+
+- **stub 档（默认，CI 全绿）**：能力面注册照跑，生成以离线模板/回放实现
+  （包内 `extension/replay.json` 可按 `"<acc>|<lang>|<question>"` 键回放定稿）。
+- **真 GPU（MVP 后观察项）**：`--gateway-endpoint` 指 narrative-stack gateway
+  的 OpenAI 兼容端点；模型供给按 profile 120（4×R9700，ROCm）/ 100（2×RTX
+  3090，CUDA）挂 vLLM（vLLM-only）。persona 系统提示 + 包内上下文 + 逐条
+  出处注入 gateway 请求；CI 只验请求构造（零网络单测）。
+
+### 两档对照演示（demo-museum，dedicated 活例）
+
+```sh
+python3 server/serve.py --extension --port 8000 &
+# 1. 扩展协商：mdv.generative / persona 生效
+ curl -s -X POST localhost:8000/museums/demo-museum/negotiate \
+      -d '{"capabilities": ["mdv.generative", "persona.demo-museum"]}'
+# 2. 入库（中枢）
+curl -s -X POST localhost:8000/museums/demo-museum/ingest -d '{}'
+# 3. 生成（溯源 + 署名随件走；挂起待审）
+curl -s -X POST localhost:8000/museums/demo-museum/generate \
+     -d '{"artwork": "1926.211", "lang": "zh"}'
+# 4. 策展人过审 → 才进包
+curl -s -X POST localhost:8000/museums/demo-museum/review \
+     -d '{"review_id": "r000001", "decision": "approved", "reviewer": "curator"}'
+curl -s 'localhost:8000/museums/demo-museum/generated?state=approved'
+# 关掉 --extension 重启：以上端点全部 404，基线响应逐字节回到 S2。
+```
+
+扩展档测试：`python3 -m unittest discover -s server/tests -p 'test_extension.py' -v`
+（两档字节对照、协商超集、生成全链、入库反例、策展人门、gateway 离线单测；
+零 GPU、零网络）。
