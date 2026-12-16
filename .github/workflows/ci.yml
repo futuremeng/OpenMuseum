@@ -16,3 +16,13 @@ jobs:
         run: python3 -m unittest discover -s spec/tests -v
       - name: Validate sample packs
         run: python3 spec/validate_pack.py packs/public/cleveland packs/private/demo-museum
+
+  server-baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Reference serve end-to-end tests (in-process, both packs + counterexamples)
+        run: python3 -m unittest discover -s server/tests -v
