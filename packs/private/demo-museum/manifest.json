@@ -1,0 +1,50 @@
+{
+ "mdp": "0.1.0",
+ "pack_id": "dev.openmuseum.demo-museum",
+ "museum": {
+  "id": "demo-museum",
+  "name": "OpenMuseum Demo Museum",
+  "name_zh": "OpenMuseum 演示馆",
+  "location": {
+   "geo": {
+    "type": "Point",
+    "coordinates": [
+     121.5,
+     25.05
+    ]
+   }
+  },
+  "contact": "https://github.com/futuremeng/OpenMuseum",
+  "tier": "private"
+ },
+ "versions": {
+  "content": "2026-12-16",
+  "media": "sha256:b983229f0c220e012633f9efbb7de28e370373c08ec18d45cf1a5e08cdb599a2"
+ },
+ "capabilities": {
+  "hosting": "dedicated",
+  "serves": [
+   "mdv.baseline"
+  ],
+  "serves_ext": [
+   "mdv.generative",
+   "voice.asr.mandarin",
+   "voice.tts.female@demo-museum",
+   "persona.demo-museum"
+  ]
+ },
+ "media_profile": {
+  "iiif": true,
+  "storage": "file"
+ },
+ "languages": [
+  "zh",
+  "en"
+ ],
+ "license_policy": {
+  "default": "custom",
+  "per_item_map": "licenses/index.json",
+  "attribution": "Museum-custom licensing; borrowed images CC0 (Cleveland Museum of Art).",
+  "redistribution": "restricted"
+ }
+}

@@ -1,0 +1,19 @@
+{
+  "museum_id": "demo-museum",
+  "name": "OpenMuseum Demo Museum",
+  "name_zh": "OpenMuseum 演示馆",
+  "tier": "private",
+  "registry_entry": "0.1",
+  "pack": {
+    "pack_id": "dev.openmuseum.demo-museum",
+    "mdp": "0.1.0",
+    "location": "packs/private/demo-museum"
+  },
+  "serve": {
+    "capabilities": ["mdv.baseline", "mdv.generative", "voice.asr.mandarin", "voice.tts.female@demo-museum", "persona.demo-museum"],
+    "hosting": "dedicated",
+    "endpoint": null,
+    "note": "Fictional demo museum; extended-tier reference pack for negotiation demos."
+  },
+  "registered": "2026-12-16"
+}

@@ -1,0 +1,61 @@
+{
+ "entries": {
+  "media/1933.220.jpg": {
+   "license": "CC0",
+   "attribution": "Purchase from the J. H. Wade Fund. Cleveland Museum of Art, Open Access (CC0)",
+   "sha256": "b9f33c755f5e42d76005f7d588d690be91870416e1eaa630b487488d9a1e539c",
+   "source": "https://openaccess-cdn.clevelandart.org/1933.220/1933.220_web.jpg",
+   "note": "Image borrowed from packs/public/cleveland (same CC0 image, byte-identical)."
+  },
+  "media/1926.211.jpg": {
+   "license": "CC0",
+   "attribution": "Gift of Leonard C. Hanna Jr., in memory of Ralph King. Cleveland Museum of Art, Open Access (CC0)",
+   "sha256": "1359b533ac97127a89cd5440267b5884d56409e06e45f74ae072041ff561c94d",
+   "source": "https://openaccess-cdn.clevelandart.org/1926.211/1926.211_web.jpg",
+   "note": "Image borrowed from packs/public/cleveland (same CC0 image, byte-identical)."
+  },
+  "media/1960.197.jpg": {
+   "license": "CC0",
+   "attribution": "John L. Severance Fund. Cleveland Museum of Art, Open Access (CC0)",
+   "sha256": "d6ac01eabe69f4ce061056f5ff11f8a06a50f9c72021cc963cb1a7cea9188dd6",
+   "source": "https://openaccess-cdn.clevelandart.org/1960.197/1960.197_web.jpg",
+   "note": "Image borrowed from packs/public/cleveland (same CC0 image, byte-identical)."
+  },
+  "narrative/catalog.json": {
+   "license": "custom",
+   "attribution": "Catalog framing: OpenMuseum Demo Museum, fictional."
+  },
+  "narrative/zh/1933.220.md": {
+   "license": "custom",
+   "attribution": "Docent text: OpenMuseum Demo Museum, fictional curator narrative."
+  },
+  "narrative/en/1933.220.md": {
+   "license": "custom",
+   "attribution": "Docent text: OpenMuseum Demo Museum, fictional curator narrative."
+  },
+  "narrative/zh/1926.211.md": {
+   "license": "custom",
+   "attribution": "Docent text: OpenMuseum Demo Museum, fictional curator narrative."
+  },
+  "narrative/en/1926.211.md": {
+   "license": "custom",
+   "attribution": "Docent text: OpenMuseum Demo Museum, fictional curator narrative."
+  },
+  "narrative/zh/1960.197.md": {
+   "license": "custom",
+   "attribution": "Docent text: OpenMuseum Demo Museum, fictional curator narrative."
+  },
+  "narrative/en/1960.197.md": {
+   "license": "custom",
+   "attribution": "Docent text: OpenMuseum Demo Museum, fictional curator narrative."
+  },
+  "narrative/routes.json": {
+   "license": "custom",
+   "attribution": "Route curation: OpenMuseum Demo Museum, fictional."
+  },
+  "narrative/persona.json": {
+   "license": "custom",
+   "attribution": "Persona placeholder: OpenMuseum Demo Museum."
+  }
+ }
+}

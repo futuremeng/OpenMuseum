@@ -1,0 +1,23 @@
+{
+ "museum": "OpenMuseum Demo Museum (fictional)",
+ "artworks": [
+  {
+   "accession_number": "1933.220",
+   "title": "Cloudy Mountains",
+   "origin": "loaned by Cleveland Museum of Art Open Access collection",
+   "on_display": "demo-museum gallery 1"
+  },
+  {
+   "accession_number": "1926.211",
+   "title": "Melencolia I",
+   "origin": "loaned by Cleveland Museum of Art Open Access collection",
+   "on_display": "demo-museum gallery 2"
+  },
+  {
+   "accession_number": "1960.197",
+   "title": "Buddha of Infinite Life and Light (Amida Nyorai)",
+   "origin": "loaned by Cleveland Museum of Art Open Access collection",
+   "on_display": "demo-museum gallery 3"
+  }
+ ]
+}

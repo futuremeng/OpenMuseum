@@ -1,0 +1,43 @@
+{
+ "mdp": "0.1.0",
+ "pack_id": "dev.openmuseum.cleveland",
+ "museum": {
+  "id": "cleveland",
+  "name": "Cleveland Museum of Art",
+  "name_zh": "克利夫兰艺术博物馆",
+  "location": {
+   "geo": {
+    "type": "Point",
+    "coordinates": [
+     -81.6316,
+     41.5086
+    ]
+   }
+  },
+  "contact": "https://www.clevelandart.org",
+  "tier": "public"
+ },
+ "versions": {
+  "content": "2026-12-16",
+  "media": "sha256:fa495899574558245d793be34c9c28dc039e9f02188e7e9b5c581fdc31209744"
+ },
+ "capabilities": {
+  "serves": [
+   "mdv.baseline"
+  ]
+ },
+ "media_profile": {
+  "iiif": true,
+  "storage": "file"
+ },
+ "languages": [
+  "zh",
+  "en"
+ ],
+ "license_policy": {
+  "default": "CC0",
+  "per_item_map": "licenses/index.json",
+  "attribution": "Cleveland Museum of Art, Open Access (CC0)",
+  "redistribution": "allowed"
+ }
+}

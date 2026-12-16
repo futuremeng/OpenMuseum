@@ -1,0 +1,34 @@
+{
+ "routes": [
+  {
+   "id": "three-encounters",
+   "title": {
+    "zh": "三次完整的相遇",
+    "en": "Three Complete Encounters"
+   },
+   "stops": [
+    {
+     "artwork": "1933.220",
+     "narrative": {
+      "zh": "zh/1933.220.md",
+      "en": "en/1933.220.md"
+     }
+    },
+    {
+     "artwork": "1926.211",
+     "narrative": {
+      "zh": "zh/1926.211.md",
+      "en": "en/1926.211.md"
+     }
+    },
+    {
+     "artwork": "1960.197",
+     "narrative": {
+      "zh": "zh/1960.197.md",
+      "en": "en/1960.197.md"
+     }
+    }
+   ]
+  }
+ ]
+}
