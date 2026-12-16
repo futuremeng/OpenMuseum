@@ -23,7 +23,7 @@ DEMO = REPO / "packs" / "private" / "demo-museum"
 
 def run_validator(*packs: Path):
     proc = subprocess.run(
-        [sys.executable, str(VALIDATOR), *[str(p) for p in packs], "--quiet"],
+        [sys.executable, str(VALIDATOR), *[str(p) for p in packs]],
         capture_output=True, text=True,
     )
     return proc.returncode, proc.stdout
@@ -46,11 +46,12 @@ class TestGreen(unittest.TestCase):
         self.assertEqual(code, 0)
 
 
-class GateRedMixin:
+class GateRedMixin(unittest.TestCase):
     """Copy the demo pack to a tmp dir, mutate it, run the validator."""
 
     gate_id = 0
     expect_red_substrings: tuple[str, ...] = ()
+    mutate = None  # subclasses implement the corruption
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="mdp-red-")
@@ -73,6 +74,8 @@ class GateRedMixin:
         lpath.write_text(json.dumps(idx, ensure_ascii=False, indent=1))
 
     def test_gate_goes_red(self):
+        if self.mutate is None:
+            self.skipTest("mixin base; subclasses implement mutate()")
         self.mutate()
         code, out = run_validator(self.pack)
         self.assertEqual(code, 1, "validator should be RED:\n" + out)
@@ -150,7 +153,7 @@ class TestGate5Red(GateRedMixin):
         )
         code, out = run_validator(self.pack)
         self.assertEqual(code, 1)
-        self.assertIn("@other-museum", out)
+        self.assertIn("other-museum", out)
 
 
 if __name__ == "__main__":

@@ -33,5 +33,5 @@
 
 ## 能力轴语法（gate 5）
 
-`<轴>.<能力>.<变体>[@<馆>]`；2 段式仅 `mdv.*` 档位列允许（`mdv.baseline`、`mdv.generative`）。
+`<轴>.<能力>.<变体>[@<馆>]`；2 段式仅允许 `mdv.*` 档位列（`mdv.baseline`、`mdv.generative`）与 `persona.<馆>`（人设槽按馆 id 命名，可含连字符）。
 `@<馆>` 标签必须等于 `manifest.museum.id`。`serves_ext` 非空 ⇒ `hosting` 必填。

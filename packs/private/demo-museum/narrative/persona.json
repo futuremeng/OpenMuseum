@@ -1,0 +1,16 @@
+{
+ "persona": {
+  "id": "demo-museum",
+  "status": "placeholder",
+  "name": {
+   "zh": "演示馆馆长",
+   "en": "The Demo Museum Curator"
+  },
+  "voice": {
+   "tts_variant": "female"
+  },
+  "biography": "Fictional curator persona slot; replace with real curator material when a real museum signs on.",
+  "adapter": null,
+  "note": "persona.<museum> declaration slot — filled by the serving museum, invisible in pack topology."
+ }
+}

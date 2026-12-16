@@ -1,0 +1,83 @@
+{
+ "routes": [
+  {
+   "id": "highlights-10",
+   "title": {
+    "zh": "十件头图·跨部门速览",
+    "en": "Ten Headline Works, a Cross-Department Sweep"
+   },
+   "stops": [
+    {
+     "artwork": "2020.108",
+     "narrative": {
+      "zh": "zh/2020.108.md",
+      "en": "en/2020.108.md"
+     }
+    },
+    {
+     "artwork": "2015.161",
+     "narrative": {
+      "zh": "zh/2015.161.md",
+      "en": "en/2015.161.md"
+     }
+    },
+    {
+     "artwork": "1916.1043",
+     "narrative": {
+      "zh": "zh/1916.1043.md",
+      "en": "en/1916.1043.md"
+     }
+    },
+    {
+     "artwork": "1916.1565",
+     "narrative": {
+      "zh": "zh/1916.1565.md",
+      "en": "en/1916.1565.md"
+     }
+    },
+    {
+     "artwork": "1924.197",
+     "narrative": {
+      "zh": "zh/1924.197.md",
+      "en": "en/1924.197.md"
+     }
+    },
+    {
+     "artwork": "1926.211",
+     "narrative": {
+      "zh": "zh/1926.211.md",
+      "en": "en/1926.211.md"
+     }
+    },
+    {
+     "artwork": "1933.220",
+     "narrative": {
+      "zh": "zh/1933.220.md",
+      "en": "en/1933.220.md"
+     }
+    },
+    {
+     "artwork": "1944.490",
+     "narrative": {
+      "zh": "zh/1944.490.md",
+      "en": "en/1944.490.md"
+     }
+    },
+    {
+     "artwork": "1960.197",
+     "narrative": {
+      "zh": "zh/1960.197.md",
+      "en": "en/1960.197.md"
+     }
+    },
+    {
+     "artwork": "2011.37",
+     "narrative": {
+      "zh": "zh/2011.37.md",
+      "en": "en/2011.37.md"
+     }
+    }
+   ]
+  }
+ ]
+}

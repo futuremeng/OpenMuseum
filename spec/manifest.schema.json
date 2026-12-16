@@ -75,11 +75,11 @@
         "serves": {
           "type": "array",
           "minItems": 1,
-          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){1,2}(@[a-z][a-z0-9-]*)?$" }
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z0-9_-]+){1,2}(@[a-z][a-z0-9-]*)?$" }
         },
         "serves_ext": {
           "type": "array",
-          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){1,2}(@[a-z][a-z0-9-]*)?$" }
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z0-9_-]+){1,2}(@[a-z][a-z0-9-]*)?$" }
         }
       }
     },

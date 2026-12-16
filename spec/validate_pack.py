@@ -249,7 +249,7 @@ def gate5_capabilities(pack: Path, manifest) -> list[str]:
     if hosting and hosting not in ("shared", "dedicated"):
         errors.append(f"capabilities.hosting: {hosting!r} not shared|dedicated")
     museum_id = manifest.get("museum", {}).get("id")
-    cap_re = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,2}(@[a-z][a-z0-9-]*)?$")
+    cap_re = re.compile(r"^[a-z][a-z0-9_-]*(\.[a-z0-9_-]+){1,2}(@[a-z][a-z0-9-]*)?$")
     for key in ("serves", "serves_ext"):
         for cap in caps.get(key, []):
             if not cap_re.match(cap):
@@ -260,6 +260,13 @@ def gate5_capabilities(pack: Path, manifest) -> list[str]:
                 if tag != museum_id:
                     errors.append(
                         f"capabilities.{key}: {cap!r} museum tag @{tag} does not match museum.id {museum_id!r}"
+                    )
+            elif cap.startswith("persona."):
+                # 2-segment persona.<museum> form: capability slot is the museum id
+                tag = cap.split(".", 1)[1]
+                if tag != museum_id:
+                    errors.append(
+                        f"capabilities.{key}: {cap!r} persona slot {tag!r} does not match museum.id {museum_id!r}"
                     )
     return errors
 
