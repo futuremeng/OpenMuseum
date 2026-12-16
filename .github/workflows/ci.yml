@@ -36,3 +36,16 @@ jobs:
           python-version: "3.12"
       - name: Zero-build web client smoke (contract-level full chain + /app mount + static checks)
         run: python3 -m unittest discover -s clients/web/tests -v
+
+  glasses-client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Glasses logic smoke (negotiate/i18n/render layers importable in node + contract-level chains + /glasses mount)
+        run: python3 -m unittest discover -s clients/glasses/tests -v

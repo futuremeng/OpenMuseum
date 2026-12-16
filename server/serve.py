@@ -85,6 +85,11 @@ class ApiError(Exception):
         self.extra = extra
 
 
+# 眼镜端客户端（S5）的静态挂载点：/glasses → clients/glasses/。
+# 与 /app 同一套零构建静态挂载机制，客户端分层气质一致（api/i18n/render）。
+GLASSES_ROOT_DEFAULT = REPO_ROOT_DEFAULT / "clients" / "glasses"
+
+
 class PackHost:
     """Reads the registry and MDP packs from a repo layout. All cached."""
 
@@ -451,6 +456,7 @@ class Handler(BaseHTTPRequestHandler):
                     "negotiate": "POST /museums/<museum_id>/negotiate",
                     "media": "GET /media/<museum_id>/<relpath>",
                     "web_client": "GET /app (zero-build SPA mount of clients/web/)",
+                    "glasses_client": "GET /glasses (zero-build SPA mount of clients/glasses/)",
                 },
             })
             return
@@ -475,6 +481,20 @@ class Handler(BaseHTTPRequestHandler):
             self._serve_media(parts[1], "/".join(parts[2:]))
             return
 
+        # GET /glasses[/<file>] — 零构建眼镜端客户端静态挂载（clients/glasses/）。
+        # 与 /app 同机制：无尾斜杠 301 规范化，未知子路径兜底回入口页。
+        if parts[0] == "glasses":
+            if method != "GET":
+                raise ApiError(405, "method_not_allowed", "/glasses is a GET")
+            if len(parts) == 1 and parsed.path == "/glasses":
+                self.send_response(301)
+                self.send_header("Location", "/glasses/" + (("?" + parsed.query) if parsed.query else ""))
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self._serve_client("glasses", parts[1:], "glasses_root")
+            return
+
         # GET /app[/<file>] — 零构建手机 Web 客户端静态挂载（clients/web/）。
         # 无尾斜杠的 /app 重定向到 /app/，让相对模块/样式路径按目录解析
         # （否则 index.html 里的 app.js 会解成 /app.js 而非 /app/app.js）。
@@ -488,7 +508,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
-            self._serve_app(parts[1:])
+            self._serve_client("app", parts[1:], "web_root")
             return
 
         if parts[0] != "museums" or len(parts) < 2:
@@ -603,13 +623,14 @@ class Handler(BaseHTTPRequestHandler):
             "stops": stops,
         }
 
-    def _serve_app(self, rest: list[str]) -> None:
-        """Static mount of clients/web/ at /app. No build step: files are served
-        byte-for-byte; unknown subpaths fall back to the SPA index (single-page
-        app routes client-side via #/hash), a classic zero-build SPA trick."""
-        web_root = getattr(self, "web_root", None)
+    def _serve_client(self, mount: str, rest: list[str], root_attr: str) -> None:
+        """Static mount of a zero-build client (/app → clients/web/, /glasses →
+        clients/glasses/). Files are served byte-for-byte; unknown subpaths fall
+        back to the SPA index (single-page app routes client-side via #/hash),
+        a classic zero-build SPA trick."""
+        web_root = getattr(self, root_attr, None)
         if web_root is None:
-            raise ApiError(404, "not_found", "/app not mounted (no clients/web/)")
+            raise ApiError(404, "not_found", f"/{mount} not mounted (no clients/{mount}/)")
         base = web_root.resolve()
         if rest:
             target = (base / "/".join(rest)).resolve()
@@ -659,31 +680,43 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-def make_handler(host: PackHost, web_root: Path | None = None) -> type[Handler]:
-    return type("BoundHandler", (Handler,), {"host": host, "web_root": web_root})
+def make_handler(host: PackHost, web_root: Path | None = None,
+                 glasses_root: Path | None = None) -> type[Handler]:
+    return type("BoundHandler", (Handler,),
+                {"host": host, "web_root": web_root, "glasses_root": glasses_root})
 
 
 # -- entrypoints -------------------------------------------------------------
 
 
 def create_server(repo_root: Path | str, host: str = "127.0.0.1", port: int = 0,
-                  verbose: bool = False, web_root: Path | str | None = None) -> ThreadingHTTPServer:
+                  verbose: bool = False, web_root: Path | str | None = None,
+                  glasses_root: Path | str | None = None) -> ThreadingHTTPServer:
     """Build the server (does not serve yet). port=0 picks a free port —
-    tests use this to run in-process. web_root defaults to <repo>/clients/web
-    when it exists (the zero-build SPA mount at /app)."""
+    tests use this to run in-process. web_root/glasses_root default to
+    <repo>/clients/web and <repo>/clients/glasses when present (zero-build SPA
+    mounts at /app and /glasses)."""
     root = Path(repo_root)
     if web_root is None:
         default = root / "clients" / "web"
         web_root = default if default.is_dir() else None
-    httpd = ThreadingHTTPServer((host, port), make_handler(PackHost(root), Path(web_root) if web_root else None))
+    if glasses_root is None:
+        gdefault = root / "clients" / "glasses"
+        glasses_root = gdefault if gdefault.is_dir() else None
+    httpd = ThreadingHTTPServer((host, port), make_handler(
+        PackHost(root),
+        Path(web_root) if web_root else None,
+        Path(glasses_root) if glasses_root else None,
+    ))
     httpd.daemon_threads = True
     httpd.verbose = verbose
     return httpd
 
 
 def serve_in_background(repo_root: Path | str, host: str = "127.0.0.1", port: int = 0,
-                        verbose: bool = False, web_root: Path | str | None = None) -> tuple[ThreadingHTTPServer, str]:
-    httpd = create_server(repo_root, host, port, verbose, web_root)
+                        verbose: bool = False, web_root: Path | str | None = None,
+                        glasses_root: Path | str | None = None) -> tuple[ThreadingHTTPServer, str]:
+    httpd = create_server(repo_root, host, port, verbose, web_root, glasses_root)
     t = threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.1},
                          daemon=True)
     t.start()
@@ -699,14 +732,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--web-root", default=None,
                     help="zero-build SPA mount for /app (default: <root>/clients/web if present)")
+    ap.add_argument("--glasses-root", default=None,
+                    help="zero-build SPA mount for /glasses (default: <root>/clients/glasses if present)")
     ap.add_argument("--verbose", action="store_true", help="log each request")
     args = ap.parse_args(argv)
-    httpd = create_server(args.root, args.host, args.port, args.verbose, args.web_root)
+    httpd = create_server(args.root, args.host, args.port, args.verbose, args.web_root, args.glasses_root)
     addr, port = httpd.server_address[0], httpd.server_address[1]
     mounted = Path(args.web_root) if args.web_root else Path(args.root) / "clients" / "web"
+    gmounted = Path(args.glasses_root) if args.glasses_root else Path(args.root) / "clients" / "glasses"
     print(f"openmuseum reference serve (baseline tier) on http://{addr}:{port}")
     print(f"  repo root: {args.root}")
     print(f"  web client: {'/app -> ' + str(mounted) if mounted.is_dir() else '/app not mounted (no clients/web/ found)'}")
+    print(f"  glasses client: {'/glasses -> ' + str(gmounted) if gmounted.is_dir() else '/glasses not mounted (no clients/glasses/ found)'}")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

@@ -171,12 +171,15 @@ body 非 JSON 对象 → 400 `bad_json`。
 - 路径逃逸守卫：resolve 后必须仍在包 `media/` 内，否则 404；
 - 未知馆 404 `museum_unknown`；无此文件 404 `media_not_found`。
 
-### 7. 手机 Web 客户端静态挂载（S3）
+### 7. 零构建客户端静态挂载（S3 手机 / S5 眼镜）
 
 `GET /app` → 301 → `GET /app/`：挂 `clients/web/`（零构建单页应用，无打包器
-无框架，原生 ES 模块）。静态件逐字节 serve；未知子路径兜底回入口页
-（单页应用 hash 路由在客户端）；尾斜杠规范化保证相对模块路径按目录解析。
-`--web-root` 可改挂载源。客户端全链消费面见 `clients/web/README.md`。
+无框架，原生 ES 模块）。`GET /glasses` → 301 → `GET /glasses/`：挂
+`clients/glasses/`（眼镜端骨架，Rokid SDK 一路；协商/讲解逻辑与 clients/web
+同构分层，消费面见 `clients/glasses/README.md`）。同一套机制：静态件
+逐字节 serve；未知子路径兜底回入口页（单页应用 hash 路由在客户端）；
+尾斜杠规范化保证相对模块路径按目录解析；POST 两挂载点 → 405。
+`--web-root` / `--glasses-root` 可改挂载源。
 
 ## 错误码索引
 
