@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenMuseum · 移动客户端</title>
+<link rel="stylesheet" href="style.css">
+<!-- 零构建：原生 ES 模块，无打包器无框架。渲染层薄：render.js 只吃数据画屏；
+     数据/状态层在 api.js + app.js。XR 兜底位留口：renderer 钩子注册处见
+     render.js 末尾 registerRenderer()，WebXR 面实现后从这里接管出屏。 -->
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#/">OpenMuseum</a>
+  <span class="subtitle">移动 Web · 基线档</span>
+  <nav class="langswitch" aria-label="语言 / language">
+    <button data-lang="zh" title="中文">中文</button>
+    <button data-lang="en" title="English">EN</button>
+  </nav>
+</header>
+<main id="app" aria-live="polite">
+  <noscript><p>需要 JavaScript / JavaScript required.</p></noscript>
+</main>
+<footer class="foot">
+  <span>数据契约 MDP v0 · INV-3 逐条目署名</span>
+</footer>
+</body>
+</html>

@@ -171,6 +171,13 @@ body 非 JSON 对象 → 400 `bad_json`。
 - 路径逃逸守卫：resolve 后必须仍在包 `media/` 内，否则 404；
 - 未知馆 404 `museum_unknown`；无此文件 404 `media_not_found`。
 
+### 7. 手机 Web 客户端静态挂载（S3）
+
+`GET /app` → 301 → `GET /app/`：挂 `clients/web/`（零构建单页应用，无打包器
+无框架，原生 ES 模块）。静态件逐字节 serve；未知子路径兜底回入口页
+（单页应用 hash 路由在客户端）；尾斜杠规范化保证相对模块路径按目录解析。
+`--web-root` 可改挂载源。客户端全链消费面见 `clients/web/README.md`。
+
 ## 错误码索引
 
 | HTTP | `error` | 触发 |
@@ -185,7 +192,7 @@ body 非 JSON 对象 → 400 `bad_json`。
 | 404 | `narrative_unavailable` | 该语言无讲解文本 |
 | 404 | `media_not_found` | 包 media/ 无此文件 |
 | 404 | `not_found` | 路由不存在 |
-| 405 | `method_not_allowed` | GET/POST 用反 |
+| 405 | `method_not_allowed` | GET/POST 用反（含对 /app 发 POST） |
 | 422 | `no_selector` | position 三选择器都没给 |
 | 422 | `license_missing` | 取到的媒体缺 license 条目（INV-3） |
 | 501 | `position_not_implemented` | `position` 参数位（S3 兑现） |
@@ -209,6 +216,7 @@ curl -s -o /dev/null -w '%{http_code} %{content_type}\n' \
 
 ```sh
 python3 -m unittest discover -s server/tests -v
+python3 -m unittest discover -s clients/web/tests -v   # S3 手机 Web 客户端冒烟
 ```
 
 进程内起真服务（port 0 + 真 socket）跑全链：两包 发现→协商→讲解→媒体 全绿；

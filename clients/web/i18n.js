@@ -1,0 +1,131 @@
+// 界面文案（zh/en）。讲解文本本身的语言由服务端按 lang 参数供给；
+// 这里只覆盖客户端骨架文案与错误提示。
+
+export const STRINGS = {
+  zh: {
+    tagline: "移动 Web · 基线档",
+    pickMuseum: "选择博物馆",
+    museumsHint: "馆目录（registry）——登记即 PR，发现走 HTTP。",
+    negotiating: "进入馆前协商能力…",
+    negotiationTitle: "能力协商结果",
+    negotiationHint: "四态显式呈现，不静默降级。",
+    granted: "已授予",
+    downgraded: "已降级",
+    missing: "未满足",
+    unknown: "未识别",
+    degradedNotice: "该馆有降级项：部分能力回落到基线档服务。内容照常可看，但请注意降级清单。",
+    missingNotice: "该馆未满足：",
+    continueBtn: "继续进馆",
+    positionTitle: "按位置取讲解",
+    positionHint: "选一个展厅或直接选展品——这就是「位置」。真定位（position 参数位）留作接入位。",
+    roomsSection: "展厅",
+    routeSection: "路线",
+    artworksSection: "展品",
+    searchPlaceholder: "搜索展品标题 / 登录号…",
+    langSection: "讲解语言",
+    langDefaultedNotice: "未指定语言，服务端已用包声明的第一语言（默认值可见）。",
+    noNarrative: "该展品暂无此语言的讲解文本（显式空，不是错误）。",
+    narrativeSection: "讲解",
+    mediaSection: "媒体",
+    metadataSection: "目录信息",
+    licenseMissing: "媒体缺 license 条目（INV-3 硬门）：",
+    backToMuseum: "← 返回馆内",
+    backToMuseums: "← 返回馆选择",
+    routeStops: "站",
+    artists: "作者",
+    department: "部门",
+    technique: "技法",
+    creationDate: "年代",
+    creditLine: "署名 / 出处",
+    creditUnknown: "（无署名条目）",
+    positionNotImpl: "position 参数位尚未接定位基础设施（服务端 501，显式）。",
+    noArtworks: "该馆目录里没有展品条目。",
+    noRooms: "该包未声明展厅标签（Cleveland 包无 on_display 字段）。",
+    loading: "加载中…",
+    somethingWrong: "出错了",
+    errHints: {
+      museum_unknown: "馆目录里没有这个馆。",
+      artwork_unknown: "目录里没有这件展品——可能链接过期。",
+      room_unknown: "没有这个展厅标签。",
+      lang_unsupported: "包不声明这门语言，换一个语言试试。",
+      narrative_unavailable: "该语言没有讲解文本。",
+      media_not_found: "包里找不到这个媒体文件。",
+      license_missing: "被取展品的媒体缺 license 条目（INV-3）。",
+      no_selector: "需要一个选择器：展品、展厅或定位。",
+      position_not_implemented: "真定位还没接上；先用展厅/展品选择器。",
+      no_languages: "包未声明语言。",
+      default: "请求没通过——错误码见上。",
+    },
+  },
+  en: {
+    tagline: "mobile web · baseline tier",
+    pickMuseum: "Pick a museum",
+    museumsHint: "The registry — registration is a PR, discovery is HTTP.",
+    negotiating: "Negotiating capabilities before entering…",
+    negotiationTitle: "Capability negotiation",
+    negotiationHint: "Four states shown explicitly — no silent fallback.",
+    granted: "granted",
+    downgraded: "downgraded",
+    missing: "missing",
+    unknown: "unknown",
+    degradedNotice: "This museum degraded something: a capability fell back to baseline serving. Content still works; see the degraded list.",
+    missingNotice: "Not satisfied here: ",
+    continueBtn: "Continue into the museum",
+    positionTitle: "Narrative by position",
+    positionHint: "Pick a room or an artwork — that IS the position. The real-geolocation slot (position=) is reserved.",
+    roomsSection: "Rooms",
+    routeSection: "Routes",
+    artworksSection: "Artworks",
+    searchPlaceholder: "Search artwork title / accession…",
+    langSection: "Narrative language",
+    langDefaultedNotice: "No language given; the server used the pack's first declared language (default made visible).",
+    noNarrative: "No narrative in this language for this artwork (explicitly empty, not an error).",
+    narrativeSection: "Narrative",
+    mediaSection: "Media",
+    metadataSection: "Catalog metadata",
+    licenseMissing: "Media leaf missing a license entry (INV-3 hard gate): ",
+    backToMuseum: "← Back to museum",
+    backToMuseums: "← Back to museums",
+    routeStops: "stop",
+    artists: "Artists",
+    department: "Department",
+    technique: "Technique",
+    creationDate: "Date",
+    creditLine: "Credit / provenance",
+    creditUnknown: "(no credit entry)",
+    positionNotImpl: "The position parameter awaits real geolocation (server 501, explicit).",
+    noArtworks: "This pack catalog has no artworks.",
+    noRooms: "This pack declares no room labels.",
+    loading: "Loading…",
+    somethingWrong: "Something went wrong",
+    errHints: {
+      museum_unknown: "No registry entry for this museum.",
+      artwork_unknown: "No such artwork in the catalog — the link may be stale.",
+      room_unknown: "No such room label.",
+      lang_unsupported: "The pack does not declare this language; pick another.",
+      narrative_unavailable: "No narrative text in this language.",
+      media_not_found: "No such media file in the pack.",
+      license_missing: "A touched media leaf has no license entry (INV-3).",
+      no_selector: "A selector is needed: artwork, room, or position.",
+      position_not_implemented: "Geolocation not wired yet; use room/artwork selectors.",
+      no_languages: "Pack declares no languages.",
+      default: "The request was rejected — see the code above.",
+    },
+  },
+};
+
+const SUPPORTED = Object.keys(STRINGS);
+
+export function pickUiLang() {
+  const saved = localStorage.getItem("om_lang");
+  if (saved && SUPPORTED.includes(saved)) return saved;
+  for (const tag of navigator.languages || [navigator.language]) {
+    const base = String(tag).slice(0, 2).toLowerCase();
+    if (SUPPORTED.includes(base)) return base;
+  }
+  return "zh"; // 主人语境：中文优先兜底
+}
+
+export function setUiLang(l) { localStorage.setItem("om_lang", l); }
+export function t(l) { return STRINGS[l] || STRINGS.zh; }
+export function supportedLangs() { return SUPPORTED.slice(); }

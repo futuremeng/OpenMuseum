@@ -26,3 +26,13 @@ jobs:
           python-version: "3.12"
       - name: Reference serve end-to-end tests (in-process, both packs + counterexamples)
         run: python3 -m unittest discover -s server/tests -v
+
+  web-client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Zero-build web client smoke (contract-level full chain + /app mount + static checks)
+        run: python3 -m unittest discover -s clients/web/tests -v
