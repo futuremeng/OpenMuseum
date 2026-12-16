@@ -27,6 +27,25 @@ jobs:
       - name: Reference serve end-to-end tests (in-process, both packs + counterexamples)
         run: python3 -m unittest discover -s server/tests -v
 
+  server-extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Extension-tier tests (two-tier byte parity + generation + ingest counterexample + curator gate; zero GPU, zero network)
+        run: python3 -m unittest discover -s server/tests -p "test_extension.py" -v
+      - name: Two-tier demo smoke (extension off baseline, on generation path)
+        run: |
+          python3 server/serve.py --extension --port 8123 &
+          SRV=$!
+          for i in $(seq 1 20); do curl -sf localhost:8123/ >/dev/null && break; sleep 0.5; done
+          curl -sf localhost:8123/museums/demo-museum/extension | grep -q '"mounted": true'
+          curl -sf -X POST localhost:8123/museums/demo-museum/generate \
+               -d '{"artwork": "1926.211", "lang": "zh"}' | grep -q x_references
+          kill $SRV
+
   web-client:
     runs-on: ubuntu-latest
     steps:
