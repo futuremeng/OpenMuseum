@@ -1,0 +1,18 @@
+{
+  "museum_id": "cleveland",
+  "name": "Cleveland Museum of Art",
+  "name_zh": "克利夫兰艺术博物馆",
+  "tier": "public",
+  "registry_entry": "0.1",
+  "pack": {
+    "pack_id": "dev.openmuseum.cleveland",
+    "mdp": "0.1.0",
+    "location": "packs/public/cleveland"
+  },
+  "serve": {
+    "capabilities": ["mdv.baseline"],
+    "endpoint": null,
+    "note": "Baseline-tier pack host; endpoint filled when a server instance is registered."
+  },
+  "registered": "2026-12-16"
+}

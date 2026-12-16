@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://openmuseum.dev/spec/licenses-index.schema.json",
+  "title": "MDP licenses/index.json v0",
+  "description": "Per-item license ledger, one entry per leaf under media/ and narrative/. An entry is file-form (points at a local pack file; media leaves require sha256) or url-form (remote descriptor, requires url). Validated by gate 2.",
+  "type": "object",
+  "required": ["entries"],
+  "additionalProperties": false,
+  "properties": {
+    "entries": {
+      "type": "object",
+      "patternProperties": {
+        "^narrative/.+": {
+          "type": "object",
+          "required": ["license"],
+          "properties": {
+            "license": { "enum": ["CC0", "CC-BY", "restricted", "custom"] },
+            "attribution": { "type": "string" },
+            "source": { "type": "string" },
+            "note": { "type": "string" }
+          }
+        },
+        "^media/.+": {
+          "type": "object",
+          "required": ["license"],
+          "properties": {
+            "license": { "enum": ["CC0", "CC-BY", "restricted", "custom"] },
+            "attribution": { "type": "string" },
+            "sha256": { "type": "string", "pattern": "^(sha256:)?[0-9a-f]{64}$" },
+            "url": { "type": "string", "pattern": "^https://" },
+            "source": { "type": "string" },
+            "note": { "type": "string" }
+          },
+          "anyOf": [{ "required": ["sha256"] }, { "required": ["url"] }]
+        }
+      }
+    }
+  }
+}
