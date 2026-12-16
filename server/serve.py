@@ -32,6 +32,10 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 REPO_ROOT_DEFAULT = Path(__file__).resolve().parents[1]
 
+# 手机 Web 客户端（零构建单页）的静态挂载点：/app → clients/web/。
+# 与 API 同 host 部署，客户端零配置可达（设计 §5 仓布局 clients/web/）。
+WEB_ROOT_DEFAULT = REPO_ROOT_DEFAULT / "clients" / "web"
+
 # Client capability → what the server must serve to satisfy it.
 # Requirement entries use 2-segment axes ("<axis>.<capability>"); a server
 # capability satisfies a requirement when its 2-segment prefix matches
@@ -60,6 +64,14 @@ CONTENT_TYPES = {
 }
 
 JSON_DOC = "application/json; charset=utf-8"
+
+WEB_INDEX_NAME = "index.html"
+WEB_MIME_FALLBACK = {
+    ".js": "text/javascript; charset=utf-8",
+    ".mjs": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".html": "text/html; charset=utf-8",
+}
 
 
 class ApiError(Exception):
@@ -389,6 +401,7 @@ def _send_error(handler: "Handler", err: ApiError) -> None:
 
 class Handler(BaseHTTPRequestHandler):
     host: PackHost  # injected by make_handler
+    web_root: Path  # injected by make_handler (None disables /app)
 
     server_version = "openmuseum-reference-serve/0.1"
     protocol_version = "HTTP/1.1"
@@ -437,6 +450,7 @@ class Handler(BaseHTTPRequestHandler):
                     "position": "GET /museums/<museum_id>/position?artwork=|room=|position=&lang=",
                     "negotiate": "POST /museums/<museum_id>/negotiate",
                     "media": "GET /media/<museum_id>/<relpath>",
+                    "web_client": "GET /app (zero-build SPA mount of clients/web/)",
                 },
             })
             return
@@ -459,6 +473,22 @@ class Handler(BaseHTTPRequestHandler):
         # GET /media/<museum_id>/<relpath> — pack media, static
         if parts[0] == "media" and len(parts) >= 3:
             self._serve_media(parts[1], "/".join(parts[2:]))
+            return
+
+        # GET /app[/<file>] — 零构建手机 Web 客户端静态挂载（clients/web/）。
+        # 无尾斜杠的 /app 重定向到 /app/，让相对模块/样式路径按目录解析
+        # （否则 index.html 里的 app.js 会解成 /app.js 而非 /app/app.js）。
+        if parts[0] == "app":
+            if method != "GET":
+                raise ApiError(405, "method_not_allowed", "/app is a GET")
+            parsed = urlparse(self.path)
+            if len(parts) == 1 and parsed.path == "/app":
+                self.send_response(301)
+                self.send_header("Location", "/app/" + (("?" + parsed.query) if parsed.query else ""))
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self._serve_app(parts[1:])
             return
 
         if parts[0] != "museums" or len(parts) < 2:
@@ -573,6 +603,39 @@ class Handler(BaseHTTPRequestHandler):
             "stops": stops,
         }
 
+    def _serve_app(self, rest: list[str]) -> None:
+        """Static mount of clients/web/ at /app. No build step: files are served
+        byte-for-byte; unknown subpaths fall back to the SPA index (single-page
+        app routes client-side via #/hash), a classic zero-build SPA trick."""
+        web_root = getattr(self, "web_root", None)
+        if web_root is None:
+            raise ApiError(404, "not_found", "/app not mounted (no clients/web/)")
+        base = web_root.resolve()
+        if rest:
+            target = (base / "/".join(rest)).resolve()
+            if target.is_relative_to(base) and target.is_file():
+                self._send_static(target)
+                return
+        index = base / WEB_INDEX_NAME
+        if not index.is_file():
+            raise ApiError(404, "not_found", f"no index.html in {web_root}")
+        self._send_static(index, spa=True)
+
+    def _send_static(self, path: Path, spa: bool = False) -> None:
+        ctype = WEB_MIME_FALLBACK.get(path.suffix.lower()) or \
+            mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        if ctype.startswith(("application/json", "text/")) and "charset" not in ctype:
+            ctype += "; charset=utf-8"
+        data = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        # 入口页不缓存死（客户端要能即时更新）；构建产物不存在，无指纹件。
+        if not spa:
+            self.send_header("Cache-Control", "public, max-age=300")
+        self.end_headers()
+        self.wfile.write(data)
+
     def _serve_media(self, museum_id: str, relpath: str) -> None:
         pack = self.host.pack_root(museum_id)  # 404 unknown museum
         media_root = (pack / "media").resolve()
@@ -596,26 +659,31 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-def make_handler(host: PackHost) -> type[Handler]:
-    return type("BoundHandler", (Handler,), {"host": host})
+def make_handler(host: PackHost, web_root: Path | None = None) -> type[Handler]:
+    return type("BoundHandler", (Handler,), {"host": host, "web_root": web_root})
 
 
 # -- entrypoints -------------------------------------------------------------
 
 
 def create_server(repo_root: Path | str, host: str = "127.0.0.1", port: int = 0,
-                  verbose: bool = False) -> ThreadingHTTPServer:
+                  verbose: bool = False, web_root: Path | str | None = None) -> ThreadingHTTPServer:
     """Build the server (does not serve yet). port=0 picks a free port —
-    tests use this to run in-process."""
-    httpd = ThreadingHTTPServer((host, port), make_handler(PackHost(Path(repo_root))))
+    tests use this to run in-process. web_root defaults to <repo>/clients/web
+    when it exists (the zero-build SPA mount at /app)."""
+    root = Path(repo_root)
+    if web_root is None:
+        default = root / "clients" / "web"
+        web_root = default if default.is_dir() else None
+    httpd = ThreadingHTTPServer((host, port), make_handler(PackHost(root), Path(web_root) if web_root else None))
     httpd.daemon_threads = True
     httpd.verbose = verbose
     return httpd
 
 
 def serve_in_background(repo_root: Path | str, host: str = "127.0.0.1", port: int = 0,
-                        verbose: bool = False) -> tuple[ThreadingHTTPServer, str]:
-    httpd = create_server(repo_root, host, port, verbose)
+                        verbose: bool = False, web_root: Path | str | None = None) -> tuple[ThreadingHTTPServer, str]:
+    httpd = create_server(repo_root, host, port, verbose, web_root)
     t = threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.1},
                          daemon=True)
     t.start()
@@ -629,12 +697,16 @@ def main(argv: list[str] | None = None) -> int:
                     help="repo root containing registry/ and packs/ (default: this repo)")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--web-root", default=None,
+                    help="zero-build SPA mount for /app (default: <root>/clients/web if present)")
     ap.add_argument("--verbose", action="store_true", help="log each request")
     args = ap.parse_args(argv)
-    httpd = create_server(args.root, args.host, args.port, args.verbose)
+    httpd = create_server(args.root, args.host, args.port, args.verbose, args.web_root)
     addr, port = httpd.server_address[0], httpd.server_address[1]
+    mounted = Path(args.web_root) if args.web_root else Path(args.root) / "clients" / "web"
     print(f"openmuseum reference serve (baseline tier) on http://{addr}:{port}")
     print(f"  repo root: {args.root}")
+    print(f"  web client: {'/app -> ' + str(mounted) if mounted.is_dir() else '/app not mounted (no clients/web/ found)'}")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
